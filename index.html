@@ -268,8 +268,8 @@ function kupon(p, t = tplOf(p.kategori)) {
   const el = document.createElement('article');
   el.className = 'kupon';
   if (t.bg) el.style.backgroundImage = `url("${t.bg}")`;
-  el.innerHTML = `<div style="left:${+t.tx}%;top:${+t.ty}%;max-width:60%;color:${esc(t.warna)};font-size:${+t.fs}cqw">
-        <b style="font-size:1.3em">${esc(t.judul)}</b><br>No. ${String(D.penerima.findIndex(x => x.kode === p.kode) + 1 || 1).padStart(3, '0')}<br><br><b>${esc(p.nama)}</b><br>${esc(p.kategori)}<br>${esc(p.alamat)}<br><small>${esc(t.info)}</small></div>
+  el.innerHTML = `<div style="left:${+t.tx}%;top:${+t.ty}%;max-width:60%;color:${esc(t.warna)};font-size:${+t.fs}cqw;font-weight:800">
+        <b style="font-size:1.3em">${esc(t.judul)}</b><br>No. ${String(D.penerima.findIndex(x => x.kode === p.kode) + 1 || 1).padStart(3, '0')}<br><b>${esc(p.nama)}</b><br>${esc(p.kategori)}<br>${esc(p.alamat)}<br><small>${esc(t.info)}</small></div>
     <div class="qr" style="left:${+t.qx}%;top:${+t.qy}%;width:${+t.qs}%"></div>`;
   new QRCode(el.querySelector('.qr'), {text:p.kode, width:300, height:300});
   return el;
