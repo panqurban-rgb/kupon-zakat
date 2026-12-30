@@ -1,3 +1,5 @@
+Index
+ · HTML
 <!DOCTYPE html>
 <html lang="id">
 <head>
@@ -15,13 +17,11 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&display=swap">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <style>
 *{box-sizing:border-box;margin:0;font-family:'Plus Jakarta Sans',sans-serif}
-body{min-height:100vh;background:linear-gradient(135deg,#047857,#0369a1,#6d28d9) fixed;background-size:200% 200%;animation:grad 14s ease infinite alternate;color:#0f172a}
-@keyframes grad{to{background-position:100% 100%}}
+body{min-height:100vh;background:linear-gradient(135deg,#047857,#0369a1,#6d28d9) fixed;color:#0f172a}
 .wrap{max-width:960px;margin:auto;padding:16px}
-.card{background:#fff;border-radius:18px;padding:18px;margin-bottom:16px;box-shadow:0 6px 0 #c7d2e5,0 16px 30px #0004;animation:pop .35s ease}
+.card{background:#fff;border-radius:18px;padding:18px;margin-bottom:16px;box-shadow:0 6px 0 #c7d2e5,0 16px 30px #0004;animation:pop .18s ease}
 @keyframes pop{from{opacity:0;transform:translateY(12px) scale(.98)}}
 h1,h2{margin-bottom:12px}
 input,select{width:100%;padding:11px;border:2px solid #dbe3ef;border-radius:10px;font-size:15px;margin-bottom:10px}
@@ -79,6 +79,8 @@ input,select{font-size:16px}
 #tb td:nth-child(5):before{content:"Status"}
 #tb td:nth-child(6){justify-content:flex-end;margin-top:6px}
 }
+body.sibuk:before{content:"";position:fixed;top:env(safe-area-inset-top);left:0;height:4px;background:#fbbf24;z-index:9;animation:muat 1.2s ease-in-out infinite}
+@keyframes muat{from{width:0}to{width:100%}}
 @media print{.wrap{padding:0}body{background:none;animation:none}body>*{display:none!important}body>#print{display:block!important}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}@page{size:A4;margin:8mm}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
 </style>
@@ -92,44 +94,65 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 let S = JSON.parse(localStorage.getItem('zk') || 'null'), D = {}, cam, busy = false, last = {};
 const DEF = {judul:'KUPON ZAKAT', info:'Tunjukkan kupon ini saat pengambilan', qx:66, qy:20, qs:29, tx:5, ty:12, fs:5, warna:'#064e3b', bg:''};
-
+ 
+let antre = 0;
 async function api(action, data) {
-  const res = await fetch(API, {method:'POST', headers:{'Content-Type':'text/plain'}, body:JSON.stringify({action, data, nama:S.nama, pin:S.pin})});
-  const j = await res.json();
-  if (!j.ok) throw new Error(j.pesan);
-  return j;
+  if (action !== 'scan' && !antre++) document.body.classList.add('sibuk');
+  try {
+    const res = await fetch(API, {method:'POST', headers:{'Content-Type':'text/plain'}, body:JSON.stringify({action, data, nama:S.nama, pin:S.pin})});
+    const j = await res.json();
+    if (!j.ok) throw new Error(j.pesan);
+    return j;
+  } finally { if (action !== 'scan' && !--antre) document.body.classList.remove('sibuk'); }
 }
+function terima(j) {
+  D = {penerima:j.penerima, kategori:j.kategori, petugas:j.petugas, templates:D.templates};
+  localStorage.setItem('zkd', JSON.stringify({...D, templates:undefined}));
+}
+let tp;
+const getTpl = () => tp ||= api('templates').then(r => D.templates = r.templates).catch(e => { tp = null; throw e; });
+const lib = src => new Promise((ok, gagal) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => gagal(new Error('Gagal memuat pustaka Excel')); document.head.append(s); });
+const butuhXLSX = () => window.XLSX || lib('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js');
 const run = async fn => { try { await fn(); } catch (e) { alert(e.message); } };
-
+ 
 function login() {
   $('#app').innerHTML = `<div class="card" style="max-width:380px;margin:12vh auto;text-align:center">
   <img class="logo" src="icon-192.png" alt=""><h1>Kupon Zakat</h1>
   <input id="nm" placeholder="Nama petugas / admin"><input id="pin" type="password" placeholder="PIN"><button id="go">Masuk</button></div>`;
   $('#go').onclick = () => run(async () => {
+    if (antre) return;
     const nama = $('#nm').value.trim(); if (!nama) throw new Error('Isi nama Anda');
     S = {nama, pin:$('#pin').value};
     const r = await api('login'); S.role = r.role; S.nama = r.nama;
     localStorage.setItem('zk', JSON.stringify(S));
-    start();
+    if (S.role === 'admin') { terima(r); admin(); getTpl().catch(() => {}); } else scanner();
   });
 }
-function logout() { localStorage.removeItem('zk'); location.reload(); }
-function start() { if (!S) login(); else if (S.role === 'admin') run(load); else scanner(); }
-
+function logout() { localStorage.removeItem('zk'); localStorage.removeItem('zkd'); location.reload(); }
+function start() { if (!S) login(); else if (S.role !== 'admin') scanner();
+  else {
+    const c = JSON.parse(localStorage.getItem('zkd') || 'null');
+    if (c) { D = c; admin(); }
+    run(async () => { await load(); getTpl().catch(() => {}); });
+  }
+}
+ 
 /* ---------- SCANNER ---------- */
 async function scanner() {
   $('#app').innerHTML = `<div id="scan"><div id="reader"></div><div class="frame"></div>
   <div class="bar"><b><i class="fa-solid fa-user"></i> ${esc(S.nama)}</b><button class="ic r" id="x" aria-label="Keluar"><i class="fa-solid fa-xmark"></i></button></div>
   <div id="result" class="card">Arahkan kamera ke QR kupon</div></div>`;
   $('#x').onclick = async () => { try { await cam.stop(); } catch (e) {} S.role === 'admin' ? (scanOff(), run(load)) : logout(); };
+  clearTimeout(tunda);
   cam = new Html5Qrcode('reader');
   try { await cam.start({facingMode:'environment'}, {fps:10}, onScan); }
   catch (e) { $('#result').innerHTML = '<b class="error">Kamera tidak bisa dibuka. Izinkan kamera di pengaturan browser, pastikan alamat https, lalu muat ulang.</b>'; }
 }
-function scanOff() { $('#app').innerHTML = ''; }
+function scanOff() { clearTimeout(tunda); $('#app').innerHTML = ''; }
+let tunda;
 async function onScan(kode) {
   if (busy || (last.kode === kode && Date.now() - last.t < 6000)) return;
-  busy = true;
+  busy = true; clearTimeout(tunda);
   const show = (cls, icon, title, sub='') => { const el = $('#result'); if (!el) return;
     el.style.animation = 'none'; el.offsetWidth; el.style.animation = '';
     el.innerHTML = `<div class="${cls}"><i class="fa-solid ${icon}"></i><h2>${title}</h2></div>${sub}`; };
@@ -143,12 +166,16 @@ async function onScan(kode) {
     navigator.vibrate?.(r.hasil === 'valid' ? 150 : [200,100,200]);
     last = {kode, t:Date.now()};
   } catch (e) { show('error', 'fa-wifi', 'Gagal memeriksa', esc(e.message) + '<br>Pindai ulang.'); }
-  setTimeout(() => busy = false, 2000);
+  setTimeout(() => busy = false, 1200);
+  tunda = setTimeout(() => { const el = $('#result'); if (el) el.textContent = 'Arahkan kamera ke QR kupon'; }, 4000);
 }
-
+ 
 /* ---------- ADMIN ---------- */
 let tab = 'data';
-async function load() { D = await api('list'); admin(); }
+async function load() {
+  terima(await api('list'));
+  if (!$('#reader') && !document.activeElement.matches('input,select')) admin();
+}
 function admin() {
   const n = D.penerima.length, ok = D.penerima.filter(p => p.status === 'SUDAH').length;
   $('#app').innerHTML = `<div class="shell">
@@ -162,8 +189,8 @@ function admin() {
   ({data:pageData, kat:pageKat, kupon:pageKupon, ptg:pagePetugas})[tab]();
 }
 const options = (sel, all) => (all ? '<option value="">Semua kategori</option>' : '') + D.kategori.map(k => `<option ${k === sel ? 'selected' : ''}>${esc(k)}</option>`).join('');
-const act = (action, data) => run(async () => { await api(action, data); await load(); });
-
+const act = (action, data) => run(async () => { terima(await api(action, data)); admin(); });
+ 
 function pageData() {
   $('#page').innerHTML = `<h2>Data penerima</h2>
   <button id="add"><i class="fa-solid fa-plus"></i> Tambah</button>
@@ -191,15 +218,16 @@ function pageData() {
   $('#add').onclick = () => form({});
   $('#pr').onclick = () => cetak(list());
   $('#rs').onclick = () => confirm('Ubah SEMUA status menjadi BELUM?') && act('reset', {id:'all'});
-  $('#tpl').onclick = () => { const wb = XLSX.utils.book_new();
+  $('#tpl').onclick = () => run(async () => { await butuhXLSX(); const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['nama','kategori','alamat','hp','bantuan'],['Contoh Nama','Yatim','Dusun A','081234567890','Beras 5 kg']]), 'data');
-    XLSX.writeFile(wb, 'contoh-penerima.xlsx'); };
+    XLSX.writeFile(wb, 'contoh-penerima.xlsx'); });
   $('#file').onchange = e => run(async () => {
+    await butuhXLSX();
     const wb = XLSX.read(await e.target.files[0].arrayBuffer(), {raw:true});
     const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], {defval:'', raw:false})
       .map(r => Object.fromEntries(Object.entries(r).map(([k,v]) => [k.trim().toLowerCase(), String(v).trim()])));
     if (!confirm(`Impor ${rows.length} baris?`)) return;
-    alert((await api('import', rows)).jumlah + ' penerima ditambahkan'); await load();
+    const j = await api('import', rows); terima(j); admin(); alert(j.jumlah + ' penerima ditambahkan');
   });
 }
 function form(p) {
@@ -214,17 +242,23 @@ function pageKat() {
   $('#ka').onclick = () => act('addKategori', {nama:$('#kn').value.trim()});
   document.querySelectorAll('[data-i]').forEach(b => b.onclick = () => act('delKategori', {nama:D.kategori[b.dataset.i]}));
 }
-
+ 
 function pagePetugas() {
+  let lama = '';
   $('#page').innerHTML = `<h2>Akun petugas</h2><input id="pn" placeholder="Nama petugas">
-  <input id="pp" placeholder="PIN (minimal 6 karakter)" autocomplete="off"><button id="pa">Simpan akun</button>
-  <p>Nama yang sama akan mengganti PIN lama.</p>
-  <table>${D.petugas.map((n,i) => `<tr><td>${esc(n)}<td><button class="ic r" data-p="${i}" aria-label="Hapus"><i class="fa-solid fa-trash"></i></button>`).join('')}</table>`;
-  $('#pa').onclick = () => act('addPetugas', {nama:$('#pn').value.trim(), pin:$('#pp').value});
+  <input id="pp" placeholder="PIN (minimal 6 karakter)" autocomplete="off"><button id="pa">Simpan akun</button><button id="pb" class="b hide">Batal edit</button>
+  <table>${D.petugas.map((n,i) => `<tr><td>${esc(n)}<td><button class="ic b" data-e="${i}" title="Edit" aria-label="Edit"><i class="fa-solid fa-pen"></i></button> <button class="ic r" data-p="${i}" title="Hapus" aria-label="Hapus"><i class="fa-solid fa-trash"></i></button>`).join('')}</table>`;
+  $('#pa').onclick = () => act('addPetugas', {lama, nama:$('#pn').value.trim(), pin:$('#pp').value});
+  $('#pb').onclick = () => admin();
+  document.querySelectorAll('[data-e]').forEach(b => b.onclick = () => {
+    lama = $('#pn').value = D.petugas[b.dataset.e];
+    $('#pp').value = ''; $('#pp').placeholder = 'PIN baru (kosongkan jika tetap)';
+    $('#pb').classList.remove('hide'); $('#pn').focus();
+  });
   document.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { const nama = D.petugas[b.dataset.p];
     confirm('Hapus akun ' + nama + '?') && act('delPetugas', {nama}); });
 }
-
+ 
 /* ---------- KUPON ---------- */
 let tk = '*';
 const tplOf = k => Object.assign({}, DEF, D.templates[k] || D.templates['*']);
@@ -238,11 +272,13 @@ function kupon(p, t = tplOf(p.kategori)) {
   new QRCode(el.querySelector('.qr'), {text:p.kode, width:300, height:300});
   return el;
 }
-function cetak(list) {
+async function cetak(list) {
+  try { await getTpl(); } catch (e) { return alert(e.message); }
   $('#kupons').replaceChildren(...list.map(p => kupon(p)));
   setTimeout(() => window.print(), 600);
 }
 function pageKupon() {
+  if (!D.templates) { $('#page').textContent = 'Memuat template…'; run(async () => { await getTpl(); if (tab === 'kupon' && !$('#reader')) admin(); }); return; }
   if (tk !== '*' && !D.kategori.includes(tk)) tk = '*';
   const t = tplOf(tk), labels = {qx:'QR: geser kanan', qy:'QR: geser bawah', qs:'QR: ukuran', tx:'Teks: geser kanan', ty:'Teks: geser bawah', fs:'Teks: ukuran'};
   $('#page').innerHTML = `<h2>Template kupon</h2><select id="tk"><option value="*">Umum (semua kategori)</option>${D.kategori.map(k => `<option value="${esc(k)}" ${k === tk ? 'selected' : ''}>${esc(k)}${D.templates[k] ? ' ✓' : ''}</option>`).join('')}</select><p>Gambar latar (rasio 2:1, misalnya 1000×500)</p><input type="file" id="bg" accept="image/*">
@@ -250,7 +286,7 @@ function pageKupon() {
   <div class="row">${Object.entries(labels).map(([k,l]) => `<label>${l}<input type="range" data-k="${k}" min="${k === 'fs' ? 2 : 0}" max="${k === 'fs' ? 9 : k === 'qs' ? 50 : 90}" step="0.5" value="${+t[k]}"></label>`).join('')}</div>
   <div id="pv" style="max-width:520px;margin-bottom:14px"></div><button id="st">Simpan template</button><button class="r" id="nb">Hapus latar</button>${tk !== '*' && D.templates[tk] ? '<button class="b" id="um">Pakai template umum</button>' : ''}`;
   $('#tk').onchange = e => { tk = e.target.value; pageKupon(); };
-  if ($('#um')) $('#um').onclick = () => confirm('Hapus template khusus ini?') && act('saveTemplate', {kat:tk, t:null});
+  if ($('#um')) $('#um').onclick = () => confirm('Hapus template khusus ini?') && run(async () => { await api('saveTemplate', {kat:tk, t:null}); delete D.templates[tk]; admin(); });
   const prev = () => $('#pv').replaceChildren(kupon({nama:'Nama Penerima', kategori:tk === '*' ? 'Mustahiq Zakat' : tk, alamat:'Alamat penerima', bantuan:'Beras 5 kg', kode:'CONTOH'}, t));
   document.querySelectorAll('[data-k]').forEach(i => i.oninput = () => { t[i.dataset.k] = i.value; prev(); });
   $('#bg').onchange = e => run(async () => {
@@ -259,7 +295,7 @@ function pageKupon() {
     t.bg = c.toDataURL('image/jpeg', .85); prev();
   });
   $('#nb').onclick = () => { t.bg = ''; prev(); };
-  $('#st').onclick = () => run(async () => { await api('saveTemplate', {kat:tk, t}); alert('Template tersimpan'); await load(); });
+  $('#st').onclick = () => run(async () => { await api('saveTemplate', {kat:tk, t}); D.templates[tk] = {...t}; admin(); alert('Template tersimpan'); });
   prev();
 }
 start();
