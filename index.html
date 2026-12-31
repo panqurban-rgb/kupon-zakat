@@ -87,11 +87,11 @@ body.sibuk:before{content:"";position:fixed;top:env(safe-area-inset-top);left:0;
 <main id="app" class="wrap"></main>
 <div id="print"><div id="kupons"></div></div>
 <script>
-const API = 'https://script.google.com/macros/s/AKfycbzxGfEdmtFQi6d72rcx6mQOQMSjdygeOsGxYiSlJsVrphaJXCuYOaZMLc-5wxWFO9Ny/exec';
+const API = 'TEMPEL_URL_WEB_APP_APPS_SCRIPT_DI_SINI';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 let S = JSON.parse(localStorage.getItem('zk') || 'null'), D = {}, cam, busy = false, last = {};
-const DEF = {judul:'KUPON ZAKAT', info:'Tunjukkan kupon ini saat pengambilan', qx:66, qy:20, qs:29, tx:5, ty:12, fs:5, warna:'#064e3b', bg:''};
+const DEF = {judul:'KUPON ZAKAT', info:'Tunjukkan kupon ini saat pengambilan', qx:66, qy:20, qs:29, tx:5, ty:12, fs:5, warna:'#064e3b', bg:'', cs:3, cf:'Plus Jakarta Sans', cw:'#334155'};
 
 let antre = 0;
 async function api(action, data) {
@@ -180,7 +180,7 @@ async function load() {
 function admin() {
   const n = D.penerima.length, ok = D.penerima.filter(p => p.status === 'SUDAH').length;
   $('#app').innerHTML = `<div class="shell">
-  <header class="top"><img src="icon-192.png" alt=""><div><b>Kupon Zakat</b><small>${esc(S.nama)}</small></div><button id="out" class="ic r" style="margin-left:auto" aria-label="Keluar"><i class="fa-solid fa-right-from-bracket"></i></button></header>
+  <header class="top"><img src="icon-192.png" alt=""><div><b>Kupon Zakat</b><small>${esc(S.nama)} · versi 9</small></div><button id="out" class="ic r" style="margin-left:auto" aria-label="Keluar"><i class="fa-solid fa-right-from-bracket"></i></button></header>
   <div class="row stats">${[['Total penerima',n],['Sudah menerima',ok],['Belum menerima',n-ok]].map(s => `<div class="card stat">${s[0]}<b>${s[1]}</b></div>`).join('')}</div>
   <div id="page" class="card"></div></div>
   <nav class="nav">${[['data','users','Penerima'],['kat','tags','Kategori'],['sc','camera','Scan'],['kupon','ticket','Kupon'],['ptg','user-shield','Petugas']]
@@ -198,17 +198,18 @@ function pageData() {
   <button class="b" onclick="$('#file').click()"><i class="fa-solid fa-file-import"></i> Impor Excel/CSV</button>
   <button class="b" id="tpl"><i class="fa-solid fa-download"></i> Contoh file</button>
   <button class="v" id="pr"><i class="fa-solid fa-print"></i> Cetak kupon</button>
+  <button class="b" id="rf"><i class="fa-solid fa-arrows-rotate"></i> Segarkan data</button>
   <button class="r" id="rs"><i class="fa-solid fa-rotate"></i> Periode baru</button>
   <input id="file" type="file" accept=".xlsx,.xls,.csv" class="hide">
   <div id="form"></div>
-    <div class="row"><input id="q" placeholder="Cari nama atau alamat"><select id="f">${options('', true)}</select><select id="fa"><option value="">Semua alamat</option>${[...new Set(D.penerima.map(p => p.alamat.trim()).filter(Boolean))].sort().map(a => `<option value="${esc(a)}">${esc(a)}</option>`).join('')}</select></div>
+  <div class="row"><input id="q" placeholder="Cari nama atau alamat"><select id="f">${options('', true)}</select><select id="fa"><option value="">Semua alamat</option>${[...new Set(D.penerima.map(p => p.alamat.trim()).filter(Boolean))].sort().map(a => `<option value="${esc(a)}">${esc(a)}</option>`).join('')}</select></div>
   <div class="scroll"><table><thead><tr><th>Nama<th>Kategori<th>Alamat<th>Bantuan<th>Status<th>Aksi</tr></thead><tbody id="tb"></tbody></table></div>`;
-    const list = () => D.penerima.filter(p => (!$('#f').value || p.kategori === $('#f').value) && (!$('#fa').value || p.alamat.trim() === $('#fa').value) && (p.nama + p.alamat).toLowerCase().includes($('#q').value.toLowerCase()));
+  const list = () => D.penerima.filter(p => (!$('#f').value || p.kategori === $('#f').value) && (!$('#fa').value || p.alamat.trim() === $('#fa').value) && (p.nama + p.alamat).toLowerCase().includes($('#q').value.toLowerCase()));
   const draw = () => $('#tb').innerHTML = list().map(p => `<tr><td>${esc(p.nama)}<td>${esc(p.kategori)}<td>${esc(p.alamat)}<td>${esc(p.bantuan)}
     <td class="${p.status === 'SUDAH' ? 'valid' : 'ganda'}" title="${esc(p.waktu + ' ' + p.petugas)}"><b>${esc(p.status)}</b><td>${
     [['edit','pen','b','Ubah'],['cetak','print','v','Cetak'],['reset','rotate-left','','Batalkan status'],['hapus','trash','r','Hapus']]
     .map(a => `<button class="ic ${a[2]}" data-a="${a[0]}" data-id="${esc(p.id)}" title="${a[3]}" aria-label="${a[3]}"><i class="fa-solid fa-${a[1]}"></i></button>`).join('')}`).join('');
-      const tampil = () => { draw(); const d = list(), s = d.filter(p => p.status === 'SUDAH').length; document.querySelectorAll('.stats b').forEach((el, i) => el.textContent = [d.length, s, d.length - s][i]); };
+  const tampil = () => { draw(); const d = list(), s = d.filter(p => p.status === 'SUDAH').length; document.querySelectorAll('.stats b').forEach((el, i) => el.textContent = [d.length, s, d.length - s][i]); };
   tampil(); $('#q').oninput = $('#f').onchange = $('#fa').onchange = tampil;
   $('#tb').onclick = e => {
     const b = e.target.closest('button'); if (!b) return;
@@ -218,6 +219,12 @@ function pageData() {
     else if (confirm((a === 'hapus' ? 'Hapus ' : 'Batalkan status ') + p.nama + '?')) act(a === 'hapus' ? 'remove' : 'reset', {id:p.id});
   };
   $('#add').onclick = () => form({});
+  $('#rf').onclick = () => run(async () => {
+    const ids = ['#q','#f','#fa'], v = ids.map(s => $(s).value);
+    terima(await api('list'));
+    if (!$('#q')) return;
+    admin(); ids.forEach((s, i) => $(s).value = v[i]); $('#q').oninput();
+  });
   $('#pr').onclick = () => cetak(list());
   $('#rs').onclick = () => confirm('Ubah SEMUA status menjadi BELUM?') && act('reset', {id:'all'});
   $('#tpl').onclick = () => run(async () => { await butuhXLSX(); const wb = XLSX.utils.book_new();
@@ -268,8 +275,9 @@ function kupon(p, t = tplOf(p.kategori)) {
   const el = document.createElement('article');
   el.className = 'kupon';
   if (t.bg) el.style.backgroundImage = `url("${t.bg}")`;
-  el.innerHTML = `<div style="left:${+t.tx}%;top:${+t.ty}%;max-width:60%;color:${esc(t.warna)};font-size:${+t.fs}cqw">
-        <b style="font-size:1.3em">${esc(t.judul)}</b><br>No. ${String(D.penerima.findIndex(x => x.kode === p.kode) + 1 || 1).padStart(3, '0')}<br><br><b>${esc(p.nama)}</b><br>${esc(p.kategori)}<br>${esc(p.alamat)}<br><small>${esc(t.info)}</small></div>
+  el.innerHTML = `<div style="left:${+t.tx}%;top:${+t.ty}%;max-width:60%;color:${esc(t.warna)};font-size:${+t.fs}cqw;font-weight:800">
+    <b style="font-size:1.3em">${esc(t.judul)}</b><br>No. ${String(D.penerima.findIndex(x => x.kode === p.kode) + 1 || 1).padStart(3, '0')}<br><b>${esc(p.nama)}</b><br>${/yatim/i.test(p.kategori) ? 'Ortu/Wali: ………………<br>' : ''}${esc(p.alamat)}</div>
+    <div style="left:4%;right:4%;bottom:3%;font-size:${+t.cs}cqw;font-family:${esc(t.cf)};color:${esc(t.cw)}">${esc(t.info)}</div>
     <div class="qr" style="left:${+t.qx}%;top:${+t.qy}%;width:${+t.qs}%"></div>`;
   new QRCode(el.querySelector('.qr'), {text:p.kode, width:300, height:300});
   return el;
@@ -290,10 +298,13 @@ function pageKupon() {
     return;
   }
   if (tk !== '*' && !D.kategori.includes(tk)) tk = '*';
-  const t = tplOf(tk), labels = {qx:'QR: geser kanan', qy:'QR: geser bawah', qs:'QR: ukuran', tx:'Teks: geser kanan', ty:'Teks: geser bawah', fs:'Teks: ukuran'};
+  const t = tplOf(tk), labels = {qx:'QR: geser kanan', qy:'QR: geser bawah', qs:'QR: ukuran', tx:'Teks: geser kanan', ty:'Teks: geser bawah', fs:'Teks: ukuran', cs:'Catatan kaki: ukuran'};
   $('#page').innerHTML = `<h2>Template kupon</h2><select id="tk"><option value="*">Umum (semua kategori)</option>${D.kategori.map(k => `<option value="${esc(k)}" ${k === tk ? 'selected' : ''}>${esc(k)}${D.templates[k] ? ' ✓' : ''}</option>`).join('')}</select><p>Gambar latar (rasio 2:1, misalnya 1000×500)</p><input type="file" id="bg" accept="image/*">
-  <input data-k="judul" value="${esc(t.judul)}"><input data-k="info" value="${esc(t.info)}"><input type="color" data-k="warna" value="${esc(t.warna)}">
-  <div class="row">${Object.entries(labels).map(([k,l]) => `<label>${l}<input type="range" data-k="${k}" min="${k === 'fs' ? 2 : 0}" max="${k === 'fs' ? 9 : k === 'qs' ? 50 : 90}" step="0.5" value="${+t[k]}"></label>`).join('')}</div>
+  <input data-k="judul" value="${esc(t.judul)}"><label>Warna teks utama<input type="color" data-k="warna" value="${esc(t.warna)}"></label>
+  <label>Catatan kaki<input data-k="info" value="${esc(t.info)}"></label>
+  <label>Jenis font catatan kaki<select data-k="cf">${['Plus Jakarta Sans','Arial','Verdana','Georgia','Times New Roman','Courier New'].map(f => `<option ${f === t.cf ? 'selected' : ''}>${f}</option>`).join('')}</select></label>
+  <label>Warna catatan kaki<input type="color" data-k="cw" value="${esc(t.cw)}"></label>
+  <div class="row">${Object.entries(labels).map(([k,l]) => `<label>${l}<input type="range" data-k="${k}" min="${k === 'fs' ? 2 : k === 'cs' ? 1.5 : 0}" max="${k === 'fs' ? 9 : k === 'cs' ? 6 : k === 'qs' ? 50 : 90}" step="0.5" value="${+t[k]}"></label>`).join('')}</div>
   <div id="pv" style="max-width:520px;margin-bottom:14px"></div><button id="st">Simpan template</button><button class="r" id="nb">Hapus latar</button>${tk !== '*' && D.templates[tk] ? '<button class="b" id="um">Pakai template umum</button>' : ''}`;
   $('#tk').onchange = e => { tk = e.target.value; pageKupon(); };
   if ($('#um')) $('#um').onclick = () => confirm('Hapus template khusus ini?') && run(async () => { await api('saveTemplate', {kat:tk, t:null}); delete D.templates[tk]; admin(); });
