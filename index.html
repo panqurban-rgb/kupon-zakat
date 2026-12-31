@@ -87,7 +87,7 @@ body.sibuk:before{content:"";position:fixed;top:env(safe-area-inset-top);left:0;
 <main id="app" class="wrap"></main>
 <div id="print"><div id="kupons"></div></div>
 <script>
-const API = 'TEMPEL_URL_WEB_APP_APPS_SCRIPT_DI_SINI';
+const API = 'https://script.google.com/macros/s/AKfycbzxGfEdmtFQi6d72rcx6mQOQMSjdygeOsGxYiSlJsVrphaJXCuYOaZMLc-5wxWFO9Ny/exec';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 let S = JSON.parse(localStorage.getItem('zk') || 'null'), D = {}, cam, busy = false, last = {};
