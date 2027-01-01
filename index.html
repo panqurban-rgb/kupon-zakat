@@ -183,7 +183,7 @@ async function load() {
 function admin() {
   const n = D.penerima.length, ok = D.penerima.filter(p => p.status === 'SUDAH').length;
   $('#app').innerHTML = `<div class="shell">
-  <header class="top"><img src="icon-192.png" alt=""><div><b>Kupon Zakat</b><small>${esc(S.nama)} · versi 14</small></div><button id="out" class="ic r" style="margin-left:auto" aria-label="Keluar"><i class="fa-solid fa-right-from-bracket"></i></button></header>
+  <header class="top"><img src="icon-192.png" alt=""><div><b>Kupon Zakat</b><small>${esc(S.nama)} · versi 15</small></div><button id="out" class="ic r" style="margin-left:auto" aria-label="Keluar"><i class="fa-solid fa-right-from-bracket"></i></button></header>
   <div class="row stats">${[['Total penerima',n],['Sudah menerima',ok],['Belum menerima',n-ok]].map(s => `<div class="card stat">${s[0]}<b>${s[1]}</b></div>`).join('')}</div>
   <div id="page" class="card"></div></div>
   <nav class="nav">${[['data','users','Penerima'],['kat','tags','Kategori'],['sc','camera','Scan'],['kupon','ticket','Kupon'],['ptg','user-shield','Petugas']]
@@ -329,11 +329,9 @@ function kuponQurban(q, t) {
   const el = document.createElement('article'), panitia = q.jenis === 'PANITIA';
   el.className = 'kq';
   if (t.bg) el.style.backgroundImage = `url("${t.bg}")`;
-  el.innerHTML = `<div style="left:${+t.tx}%;top:${+t.ty}%;width:90%;text-align:center;color:${esc(t.warna)};font-size:${+t.fs}cqw">
-    <div style="font-size:1.1em">${esc(t.judul)}</div><div>${panitia ? 'PANITIA' : 'KELOMPOK ' + esc(q.kelompok)}</div>
-    <div style="font-size:1.6em">${panitia ? esc(q.jabatan) || 'No. ' + esc(q.nomor) : 'No. Peserta ' + esc(q.nomor)}</div>
-    <div>${esc(q.nama || 'Nama: ………………')}</div></div>
-    <div class="qr" style="left:${+t.qx}%;top:${+t.qy}%;width:${+t.qs}%"></div>`;
+  const isi = (x, y, v, fs) => `<div style="left:${+x}%;top:${+y}%;transform:translate(-50%,-50%);white-space:nowrap;line-height:1;color:${esc(t.warna)};font-size:${+fs}cqw">${esc(v)}</div>`;
+  el.innerHTML = isi(t.nx, t.ny, q.nomor, t.fs) + isi(t.kx, t.ky, panitia ? q.jabatan : q.kelompok, panitia ? t.fs * .65 : t.fs)
+    + `<div class="qr" style="left:${+t.qx}%;top:${+t.qy}%;width:${+t.qs}%"></div>`;
   new QRCode(el.querySelector('.qr'), {text:q.kode, width:300, height:300});
   return el;
 }
@@ -342,30 +340,30 @@ async function pageQurban() {
   const [r] = await Promise.all([api('qurban'), getTpl()]);
   if (tab !== 'kupon' || $('#reader')) return;
   const data = r.qurban.filter(q => q.kode && (q.jenis !== 'PANITIA' || q.nama));
-  const t = Object.assign({judul:'KUPON QURBAN', bg:'', qx:27, qy:50, qs:46, tx:5, ty:8, fs:5.5, warna:'#064e3b'}, D.templates['#qurban']);
-  const geser = {qx:['QR: geser kanan',0,90], qy:['QR: geser bawah',0,90], qs:['QR: ukuran',15,80], tx:['Teks: geser kanan',-30,50], ty:['Teks: geser bawah',0,90], fs:['Teks: ukuran',3,9]};
+  const t = Object.assign({bg:'', nx:23.1, ny:51.9, kx:64.7, ky:51.9, fs:7.5, qx:35.5, qy:59.5, qs:29, warna:'#064e3b'}, D.templates['#qurban2']);
+  const geser = {nx:['No. urut: kiri-kanan',0,100], ny:['No. urut: atas-bawah',0,100], kx:['Kelompok: kiri-kanan',0,100], ky:['Kelompok: atas-bawah',0,100], fs:['Ukuran angka',3,14], qx:['QR: kiri-kanan',0,90], qy:['QR: atas-bawah',0,90], qs:['QR: ukuran',15,60]};
   $('#page').innerHTML = `<h2>Kupon Qurban (85 × 105 mm)</h2>
   <div class="row"><select id="qj"><option value="PESERTA">Peserta</option><option value="PANITIA">Panitia</option></select>
   <select id="qk"><option value="">Semua kelompok</option>${Array.from({length:50}, (_, i) => `<option>${i + 1}</option>`).join('')}</select></div>
-  <label>Judul kupon<input id="qt" value="${esc(t.judul)}"></label>
-  <label>Gambar latar (tegak, 85 × 105)<input type="file" id="qg" accept="image/*"></label>
-  <label>Warna teks<input type="color" data-q="warna" value="${esc(t.warna)}"></label>
-  <div class="row">${Object.entries(geser).map(([k,[l,min,max]]) => `<label>${l}<input type="range" data-q="${k}" min="${min}" max="${max}" step="0.5" value="${+t[k]}"></label>`).join('')}</div>
+  <label>Gambar desain kartu<input type="file" id="qg" accept="image/*"></label>
+  <label>Warna angka<input type="color" data-q="warna" value="${esc(t.warna)}"></label>
+  <div class="row">${Object.entries(geser).map(([k,[l,min,max]]) => `<label>${l}<input type="range" data-q="${k}" min="${min}" max="${max}" step="0.1" value="${+t[k]}"></label>`).join('')}</div>
   <p id="qn"></p><div id="qp" style="overflow:auto;margin:10px 0"></div>
-  <button id="qc">Cetak kupon</button><button class="b" id="qs">Simpan template</button><button class="r" id="qh">Hapus latar</button>`;
-  const list = () => data.filter(q => q.jenis === $('#qj').value && (q.jenis === 'PANITIA' || !$('#qk').value || q.kelompok === $('#qk').value));
+  <button id="qc">Cetak kupon</button><button class="b" id="qs">Simpan template</button><button class="r" id="qh">Hapus gambar</button>`;
+  const list = () => data.filter(q => q.jenis === $('#qj').value && (q.jenis === 'PANITIA' || !$('#qk').value || q.kelompok === $('#qk').value))
+    .sort((a, b) => a.kelompok - b.kelompok || a.nomor - b.nomor);
   const tampil = () => { const l = list(); $('#qn').textContent = l.length + ' kupon dipilih';
     $('#qp').replaceChildren(...l.slice(0, 1).map(q => kuponQurban(q, t))); };
   $('#qj').onchange = $('#qk').onchange = tampil;
   document.querySelectorAll('[data-q]').forEach(i => i.oninput = () => { t[i.dataset.q] = i.value; tampil(); });
-  $('#qt').oninput = e => { t.judul = e.target.value; tampil(); };
   $('#qg').onchange = e => run(async () => {
     const img = await createImageBitmap(e.target.files[0]), c = document.createElement('canvas');
-    c.width = 850; c.height = 1050; c.getContext('2d').drawImage(img, 0, 0, 850, 1050);
-    t.bg = c.toDataURL('image/jpeg', .85); tampil();
+    c.width = 850; c.height = 1050; const g = c.getContext('2d');
+    g.fillStyle = '#fff'; g.fillRect(0, 0, 850, 1050); g.drawImage(img, 0, 0, 850, 1050);
+    t.bg = c.toDataURL('image/jpeg', .9); tampil();
   });
   $('#qh').onclick = () => { t.bg = ''; tampil(); };
-  $('#qs').onclick = () => run(async () => { await api('saveTemplate', {kat:'#qurban', t}); D.templates['#qurban'] = {...t}; alert('Template tersimpan'); });
+  $('#qs').onclick = () => run(async () => { await api('saveTemplate', {kat:'#qurban2', t}); D.templates['#qurban2'] = {...t}; alert('Template tersimpan'); });
   $('#qc').onclick = () => { $('#kupons').className = 'qurban';
     $('#kupons').replaceChildren(...list().map(q => kuponQurban(q, t)));
     setTimeout(() => window.print(), 1500); };
