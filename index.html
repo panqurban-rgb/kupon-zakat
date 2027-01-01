@@ -80,6 +80,8 @@ input,select{font-size:16px}
 #tb td:nth-child(4):before{content:"Bantuan"}
 #tb td:nth-child(5):before{content:"Status"}
 #tb td:nth-child(6){justify-content:flex-end;margin-top:6px}
+#tb.q td:nth-child(3):before{content:"Kelompok/Jabatan"}
+#tb.q td:nth-child(4):before{content:"Nomor"}
 }
 body.sibuk:before{content:"";position:fixed;top:env(safe-area-inset-top);left:0;height:4px;background:#fbbf24;z-index:9;animation:muat 1.2s ease-in-out infinite}
 @keyframes muat{from{width:0}to{width:100%}}
@@ -184,7 +186,7 @@ async function load() {
 function admin() {
   const n = D.penerima.length, ok = D.penerima.filter(p => p.status === 'SUDAH').length;
   $('#app').innerHTML = `<div class="shell">
-  <header class="top"><img src="icon-192.png" alt=""><div><b>Kupon Zakat</b><small>${esc(S.nama)} · versi 16</small></div><button id="out" class="ic r" style="margin-left:auto" aria-label="Keluar"><i class="fa-solid fa-right-from-bracket"></i></button></header>
+  <header class="top"><img src="icon-192.png" alt=""><div><b>Kupon Zakat</b><small>${esc(S.nama)} · versi 17</small></div><button id="out" class="ic r" style="margin-left:auto" aria-label="Keluar"><i class="fa-solid fa-right-from-bracket"></i></button></header>
   <div class="row stats">${[['Total penerima',n],['Sudah menerima',ok],['Belum menerima',n-ok]].map(s => `<div class="card stat">${s[0]}<b>${s[1]}</b></div>`).join('')}</div>
   <div id="page" class="card"></div></div>
   <nav class="nav">${[['data','users','Penerima'],['kat','tags','Kategori'],['sc','camera','Scan'],['kupon','ticket','Kupon'],['ptg','user-shield','Petugas']]
@@ -206,14 +208,32 @@ function pageData() {
   <button class="r" id="rs"><i class="fa-solid fa-rotate"></i> Periode baru</button>
   <input id="file" type="file" accept=".xlsx,.xls,.csv" class="hide">
   <div id="form"></div>
-  <div class="row"><input id="q" placeholder="Cari nama atau alamat"><select id="f">${options('', true)}</select><select id="fs"><option value="">Semua status</option><option value="SUDAH">Sudah menerima</option><option value="BELUM">Belum menerima</option></select><select id="fa"><option value="">Semua alamat</option>${[...new Set(D.penerima.map(p => p.alamat.trim()).filter(Boolean))].sort().map(a => `<option value="${esc(a)}">${esc(a)}</option>`).join('')}</select></div>
+  <div class="row"><input id="q" placeholder="Cari nama atau alamat"><select id="f"><option value="">Semua kategori</option>${D.kategori.filter(k => !/^(peserta|panitia) qurban$/i.test(k)).map(k => `<option>${esc(k)}</option>`).join('')}<option value="Q:PESERTA">Peserta Qurban</option><option value="Q:PANITIA">Panitia Qurban</option></select><select id="fs"><option value="">Semua status</option><option value="SUDAH">Sudah menerima</option><option value="BELUM">Belum menerima</option></select><select id="fa"><option value="">Semua alamat</option>${[...new Set(D.penerima.map(p => p.alamat.trim()).filter(Boolean))].sort().map(a => `<option value="${esc(a)}">${esc(a)}</option>`).join('')}</select></div>
   <div class="scroll"><table><thead><tr><th>Nama<th>Kategori<th>Alamat<th>Bantuan<th>Status<th>Aksi</tr></thead><tbody id="tb"></tbody></table></div>`;
-  const list = () => D.penerima.filter(p => (!$('#fs').value || p.status === $('#fs').value) && (!$('#f').value || p.kategori === $('#f').value) && (!$('#fa').value || p.alamat.trim() === $('#fa').value) && (p.nama + p.alamat).toLowerCase().includes($('#q').value.toLowerCase()));
+  const jenis = () => $('#f').value.startsWith('Q:') ? $('#f').value.slice(2) : '';
+  const sumber = () => !jenis() ? D.penerima : (D.qurban || []).filter(q => q.jenis === jenis() && q.kode && (q.jenis === 'PESERTA' || q.nama))
+    .map(q => ({q:true, nama:q.nama || '(nama belum diisi)', kategori:jenis() === 'PESERTA' ? 'Peserta Qurban' : 'Panitia Qurban',
+      alamat:q.jenis === 'PESERTA' ? 'Kelompok ' + q.kelompok : q.jabatan, bantuan:'No. ' + q.nomor, status:q.status, waktu:q.waktu, petugas:q.petugas}));
+  const list = () => sumber().filter(p => (!$('#fs').value || p.status === $('#fs').value) && (p.q || !$('#f').value || p.kategori === $('#f').value) && (!$('#fa').value || p.alamat.trim() === $('#fa').value) && (p.nama + p.alamat).toLowerCase().includes($('#q').value.toLowerCase()));
   const draw = () => $('#tb').innerHTML = list().map(p => `<tr><td>${esc(p.nama)}<td>${esc(p.kategori)}<td>${esc(p.alamat)}<td>${esc(p.bantuan)}
-    <td class="${p.status === 'SUDAH' ? 'valid' : 'ganda'}" title="${esc(p.waktu + ' ' + p.petugas)}"><b>${esc(p.status)}</b><td>${
+    <td class="${p.status === 'SUDAH' ? 'valid' : 'ganda'}" title="${esc(p.waktu + ' ' + p.petugas)}"><b>${esc(p.status)}</b><td>${p.q ? '–' :
     [['edit','pen','b','Ubah'],['cetak','print','v','Cetak'],['reset','rotate-left','','Batalkan status'],['hapus','trash','r','Hapus']]
     .map(a => `<button class="ic ${a[2]}" data-a="${a[0]}" data-id="${esc(p.id)}" title="${a[3]}" aria-label="${a[3]}"><i class="fa-solid fa-${a[1]}"></i></button>`).join('')}`).join('');
-  const tampil = () => { draw(); const d = list(), s = d.filter(p => p.status === 'SUDAH').length; document.querySelectorAll('.stats b').forEach((el, i) => el.textContent = [d.length, s, d.length - s][i]); };
+  let asal = '', minta = false;
+  const tampil = () => {
+    if (jenis() && !D.qurban) {
+      $('#tb').innerHTML = '<tr><td>Memuat data qurban…';
+      if (!minta) { minta = true; run(async () => { const r = await api('qurban'); D.qurban = r.qurban; if ($('#tb')) tampil(); }).then(() => minta = false); }
+      return;
+    }
+    if (jenis() !== asal) {
+      asal = jenis();
+      $('#fa').innerHTML = `<option value="">${asal ? 'Semua kelompok/jabatan' : 'Semua alamat'}</option>` + [...new Set(sumber().map(p => p.alamat.trim()).filter(Boolean))]
+        .sort((a, b) => a.localeCompare(b, 'id', {numeric:true})).map(a => `<option value="${esc(a)}">${esc(a)}</option>`).join('');
+      const th = document.querySelectorAll('#page th'); th[2].textContent = asal ? 'Kelompok/Jabatan' : 'Alamat'; th[3].textContent = asal ? 'Nomor' : 'Bantuan';
+      $('#tb').classList.toggle('q', !!asal);
+    }
+    draw(); const d = list(), s = d.filter(p => p.status === 'SUDAH').length; document.querySelectorAll('.stats b').forEach((el, i) => el.textContent = [d.length, s, d.length - s][i]); };
   tampil(); $('#q').oninput = $('#f').onchange = $('#fa').onchange = $('#fs').onchange = tampil;
   $('#tb').onclick = e => {
     const b = e.target.closest('button'); if (!b) return;
@@ -229,7 +249,7 @@ function pageData() {
     if (!$('#q')) return;
     admin(); ids.forEach((s, i) => $(s).value = v[i]); $('#q').oninput();
   });
-  $('#pr').onclick = () => cetak(list());
+  $('#pr').onclick = () => jenis() ? alert('Cetak kartu qurban lewat menu Kupon → Kupon Qurban') : cetak(list());
   $('#rs').onclick = () => confirm('Ubah SEMUA status menjadi BELUM?') && act('reset', {id:'all'});
   $('#tpl').onclick = () => run(async () => { await butuhXLSX(); const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['nama','kategori','alamat','hp','bantuan','wali'],['Contoh Nama','Yatim','Dusun A','081234567890','Beras 5 kg','Contoh Wali']]), 'data');
