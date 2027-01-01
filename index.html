@@ -53,6 +53,7 @@ th,td{padding:8px;text-align:left;border-bottom:1px solid #e2e8f0;white-space:no
 #kupons.qurban{grid-template-columns:repeat(2,85mm);justify-content:center;gap:4mm}
 .kq{position:relative;width:85mm;height:105mm;container-type:inline-size;border:1px dashed #475569;background:linear-gradient(160deg,#d1fae5,#fff,#ede9fe);background-size:100% 100%;font-weight:800;break-inside:avoid;overflow:hidden}
 .kq>div{position:absolute}
+.lb{width:85mm;text-align:center;break-inside:avoid}.lb figcaption{font-size:11pt;font-weight:800;color:#000;background:#fff;padding:1mm 0}
 #print{display:none}
 .logo{width:84px;border-radius:22px;box-shadow:0 8px 18px #0004;margin-bottom:12px}
 .top{display:flex;align-items:center;gap:10px;color:#fff;margin-bottom:16px}
@@ -183,7 +184,7 @@ async function load() {
 function admin() {
   const n = D.penerima.length, ok = D.penerima.filter(p => p.status === 'SUDAH').length;
   $('#app').innerHTML = `<div class="shell">
-  <header class="top"><img src="icon-192.png" alt=""><div><b>Kupon Zakat</b><small>${esc(S.nama)} · versi 15</small></div><button id="out" class="ic r" style="margin-left:auto" aria-label="Keluar"><i class="fa-solid fa-right-from-bracket"></i></button></header>
+  <header class="top"><img src="icon-192.png" alt=""><div><b>Kupon Zakat</b><small>${esc(S.nama)} · versi 16</small></div><button id="out" class="ic r" style="margin-left:auto" aria-label="Keluar"><i class="fa-solid fa-right-from-bracket"></i></button></header>
   <div class="row stats">${[['Total penerima',n],['Sudah menerima',ok],['Belum menerima',n-ok]].map(s => `<div class="card stat">${s[0]}<b>${s[1]}</b></div>`).join('')}</div>
   <div id="page" class="card"></div></div>
   <nav class="nav">${[['data','users','Penerima'],['kat','tags','Kategori'],['sc','camera','Scan'],['kupon','ticket','Kupon'],['ptg','user-shield','Petugas']]
@@ -329,24 +330,25 @@ function kuponQurban(q, t) {
   const el = document.createElement('article'), panitia = q.jenis === 'PANITIA';
   el.className = 'kq';
   if (t.bg) el.style.backgroundImage = `url("${t.bg}")`;
-  const isi = (x, y, v, fs) => `<div style="left:${+x}%;top:${+y}%;transform:translate(-50%,-50%);white-space:nowrap;line-height:1;color:${esc(t.warna)};font-size:${+fs}cqw">${esc(v)}</div>`;
-  el.innerHTML = isi(t.nx, t.ny, q.nomor, t.fs) + isi(t.kx, t.ky, panitia ? q.jabatan : q.kelompok, panitia ? t.fs * .65 : t.fs)
-    + `<div class="qr" style="left:${+t.qx}%;top:${+t.qy}%;width:${+t.qs}%"></div>`;
+  el.innerHTML = `<div class="qr" style="left:${+t.qx}%;top:${+t.qy}%;width:${+t.qs}%"></div>`;
   new QRCode(el.querySelector('.qr'), {text:q.kode, width:300, height:300});
-  return el;
+  const kartu = document.createElement('figure');
+  kartu.className = 'lb';
+  kartu.innerHTML = `<figcaption>${panitia ? 'Panitia: ' + esc(q.nama) + (q.jabatan ? ' (' + esc(q.jabatan) + ')' : '') : 'No. Urut ' + esc(q.nomor) + ' · Kelompok ' + esc(q.kelompok)}</figcaption>`;
+  kartu.prepend(el);
+  return kartu;
 }
 async function pageQurban() {
   $('#page').textContent = 'Memuat data qurban…';
   const [r] = await Promise.all([api('qurban'), getTpl()]);
   if (tab !== 'kupon' || $('#reader')) return;
   const data = r.qurban.filter(q => q.kode && (q.jenis !== 'PANITIA' || q.nama));
-  const t = Object.assign({bg:'', nx:23.1, ny:51.9, kx:64.7, ky:51.9, fs:7.5, qx:35.5, qy:59.5, qs:29, warna:'#064e3b'}, D.templates['#qurban2']);
-  const geser = {nx:['No. urut: kiri-kanan',0,100], ny:['No. urut: atas-bawah',0,100], kx:['Kelompok: kiri-kanan',0,100], ky:['Kelompok: atas-bawah',0,100], fs:['Ukuran angka',3,14], qx:['QR: kiri-kanan',0,90], qy:['QR: atas-bawah',0,90], qs:['QR: ukuran',15,60]};
+  const t = Object.assign({bg:'', qx:35.5, qy:59.5, qs:29}, D.templates['#qurban2']);
+  const geser = {qx:['QR: kiri-kanan',0,90], qy:['QR: atas-bawah',0,90], qs:['QR: ukuran',15,60]};
   $('#page').innerHTML = `<h2>Kupon Qurban (85 × 105 mm)</h2>
   <div class="row"><select id="qj"><option value="PESERTA">Peserta</option><option value="PANITIA">Panitia</option></select>
   <select id="qk"><option value="">Semua kelompok</option>${Array.from({length:50}, (_, i) => `<option>${i + 1}</option>`).join('')}</select></div>
   <label>Gambar desain kartu<input type="file" id="qg" accept="image/*"></label>
-  <label>Warna angka<input type="color" data-q="warna" value="${esc(t.warna)}"></label>
   <div class="row">${Object.entries(geser).map(([k,[l,min,max]]) => `<label>${l}<input type="range" data-q="${k}" min="${min}" max="${max}" step="0.1" value="${+t[k]}"></label>`).join('')}</div>
   <p id="qn"></p><div id="qp" style="overflow:auto;margin:10px 0"></div>
   <button id="qc">Cetak kupon</button><button class="b" id="qs">Simpan template</button><button class="r" id="qh">Hapus gambar</button>`;
