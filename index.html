@@ -50,6 +50,9 @@ th,td{padding:8px;text-align:left;border-bottom:1px solid #e2e8f0;white-space:no
 .qr{background:#fff;padding:1.5%}
 .qr img,.qr canvas{width:100%!important;height:auto!important;display:block}
 .hide{display:none!important}
+.tools{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin-bottom:12px}
+.tools button{height:56px;margin:0;padding:4px;display:flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;font-size:14px}
+@media(max-width:640px){.tools{grid-template-columns:repeat(3,1fr)}.tools button{height:62px;flex-direction:column;font-size:12px}.tools i{font-size:18px}}
 #kupons.qurban{grid-template-columns:repeat(2,85mm);justify-content:center;gap:4mm}
 .kq{position:relative;width:85mm;height:105mm;container-type:inline-size;border:1px dashed #475569;background:linear-gradient(160deg,#d1fae5,#fff,#ede9fe);background-size:100% 100%;font-weight:800;break-inside:avoid;overflow:hidden}
 .kq>div{position:absolute}
@@ -186,7 +189,7 @@ async function load() {
 function admin() {
   const n = D.penerima.length, ok = D.penerima.filter(p => p.status === 'SUDAH').length;
   $('#app').innerHTML = `<div class="shell">
-  <header class="top"><img src="icon-192.png" alt=""><div><b>Kupon Zakat</b><small>${esc(S.nama)} · versi 17</small></div><button id="out" class="ic r" style="margin-left:auto" aria-label="Keluar"><i class="fa-solid fa-right-from-bracket"></i></button></header>
+  <header class="top"><img src="icon-192.png" alt=""><div><b>Kupon Zakat</b><small>${esc(S.nama)} · versi 18</small></div><button id="out" class="ic r" style="margin-left:auto" aria-label="Keluar"><i class="fa-solid fa-right-from-bracket"></i></button></header>
   <div class="row stats">${[['Total penerima',n],['Sudah menerima',ok],['Belum menerima',n-ok]].map(s => `<div class="card stat">${s[0]}<b>${s[1]}</b></div>`).join('')}</div>
   <div id="page" class="card"></div></div>
   <nav class="nav">${[['data','users','Penerima'],['kat','tags','Kategori'],['sc','camera','Scan'],['kupon','ticket','Kupon'],['ptg','user-shield','Petugas']]
@@ -200,12 +203,14 @@ const act = (action, data) => run(async () => { terima(await api(action, data));
 
 function pageData() {
   $('#page').innerHTML = `<h2>Data penerima</h2>
+  <div class="tools">
   <button id="add"><i class="fa-solid fa-plus"></i> Tambah</button>
-  <button class="b" onclick="$('#file').click()"><i class="fa-solid fa-file-import"></i> Impor Excel/CSV</button>
-  <button class="b" id="tpl"><i class="fa-solid fa-download"></i> Contoh file</button>
-  <button class="v" id="pr"><i class="fa-solid fa-print"></i> Cetak kupon</button>
-  <button class="b" id="rf"><i class="fa-solid fa-arrows-rotate"></i> Segarkan data</button>
-  <button class="r" id="rs"><i class="fa-solid fa-rotate"></i> Periode baru</button>
+  <button class="b" onclick="$('#file').click()"><i class="fa-solid fa-file-import"></i> Impor</button>
+  <button class="b" id="tpl"><i class="fa-solid fa-download"></i> Template</button>
+  <button class="v" id="pr"><i class="fa-solid fa-print"></i> Cetak</button>
+  <button class="b" id="rf"><i class="fa-solid fa-arrows-rotate"></i> Refresh</button>
+  <button class="r" id="rs"><i class="fa-solid fa-rotate"></i> Reset</button>
+  </div>
   <input id="file" type="file" accept=".xlsx,.xls,.csv" class="hide">
   <div id="form"></div>
   <div class="row"><input id="q" placeholder="Cari nama atau alamat"><select id="f"><option value="">Semua kategori</option>${D.kategori.filter(k => !/^(peserta|panitia) qurban$/i.test(k)).map(k => `<option>${esc(k)}</option>`).join('')}<option value="Q:PESERTA">Peserta Qurban</option><option value="Q:PANITIA">Panitia Qurban</option></select><select id="fs"><option value="">Semua status</option><option value="SUDAH">Sudah menerima</option><option value="BELUM">Belum menerima</option></select><select id="fa"><option value="">Semua alamat</option>${[...new Set(D.penerima.map(p => p.alamat.trim()).filter(Boolean))].sort().map(a => `<option value="${esc(a)}">${esc(a)}</option>`).join('')}</select></div>
